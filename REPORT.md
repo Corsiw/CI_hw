@@ -349,3 +349,15 @@ pytest: 0
 
 Это подтверждает требование: правки поздних шагов не ломают ранние
 проверки.
+
+Дополнительно вся цепочка воспроизведена в GitHub Actions на Ubuntu с
+Python 3.12.16 и Temurin Java 21:
+
+- workflow: `Static analysis and tests`;
+- запуск: https://github.com/Corsiw/CI_hw/actions/runs/47563661165;
+- результат: `success`, `71 passed in 7.59s`, все шесть анализаторов
+  завершились с кодом `0`;
+- artifact `static-analysis-report` (16 файлов) содержит
+  сгенерированный `static-analysis.md` со статусом **PASSED**,
+  каталог `logs/` с фактическим выводом шагов и каталог `before/` с
+  исходными выводами «до исправлений».
