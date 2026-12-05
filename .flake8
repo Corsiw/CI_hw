@@ -1,0 +1,7 @@
+[flake8]
+# Black uses 88 columns by default. E203/W503 conflict with Black's slicing
+# and line-break style, so they are intentionally ignored. CCR001 is excluded
+# from the style pass because it is checked separately with its own threshold.
+max-line-length = 88
+extend-ignore = E203,W503
+exclude = .git,__pycache__,server
