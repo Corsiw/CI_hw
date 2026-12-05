@@ -1,12 +1,15 @@
 import os
-import time
 import socket
-import pytest
-from subprocess import Popen, PIPE
+import time
 from pathlib import Path
 from random import randint
+from subprocess import PIPE, Popen
+
+import pytest
 
 from ru.hse.client.Client import Client
+
+SERVER_BASE_URL = "http://127.0.0.1:7000"
 
 
 def _wait_port(host: str, port: int, timeout_s: float = 10.0) -> None:
@@ -20,20 +23,30 @@ def _wait_port(host: str, port: int, timeout_s: float = 10.0) -> None:
     raise RuntimeError(f"Server did not start on {host}:{port} within {timeout_s}s")
 
 
+def _find_free_port() -> int:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+        sock.bind(("127.0.0.1", 0))
+        return int(sock.getsockname()[1])
+
+
 class TestServerClientSystem:
     @pytest.fixture(scope="module", autouse=True)
     def server_for_tests(self):
+        global SERVER_BASE_URL
+
         server_url = os.getenv("SERVER_URL")
         if server_url:
+            SERVER_BASE_URL = server_url
             yield "external-server"
             return
 
         project_root = Path(__file__).resolve().parents[4]
         server_dir = project_root / "server"
         jar_path = server_dir / "HomeTask04Java.jar"
+        port = _find_free_port()
 
         process = Popen(
-            ["java", "-jar", jar_path.name],
+            ["java", "-jar", jar_path.name, str(port)],
             cwd=str(server_dir),
             stdin=PIPE,
             stdout=PIPE,
@@ -41,7 +54,8 @@ class TestServerClientSystem:
             text=True,
         )
 
-        _wait_port("127.0.0.1", 7000, timeout_s=12)
+        _wait_port("127.0.0.1", port, timeout_s=15)
+        SERVER_BASE_URL = f"http://127.0.0.1:{port}"
 
         yield "local-server"
 
@@ -65,7 +79,7 @@ class TestServerClientSystem:
                     pass
 
     def setup_method(self):
-        self.client = Client(os.getenv("SERVER_URL", "http://localhost:7000"), None)
+        self.client = Client(SERVER_BASE_URL, None)
 
     def test_client_register_success(self):
         # arrange
@@ -77,7 +91,7 @@ class TestServerClientSystem:
 
         # assert
         assert account is not None
-        assert account.active_session
+        assert account.active_session is not None
 
         self.client.logout(account)
 
@@ -93,6 +107,6 @@ class TestServerClientSystem:
 
         # assert
         assert account is not None
-        assert account.active_session
+        assert account.active_session is not None
 
         self.client.logout(account)

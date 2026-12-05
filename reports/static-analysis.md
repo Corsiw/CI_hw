@@ -1,6 +1,6 @@
 # Отчёт статического анализа и unit-тестов
 
-- Дата запуска: 2026-12-05 19:34:03 UTC
+- Дата запуска: 2026-12-05 19:46:50 UTC
 - Итоговый статус: **PASSED**
 - Commit: `local`
 - Run: `local`
@@ -81,7 +81,7 @@ _Вывод пуст: замечаний нет._
 - Примечание: Фильтрация по severity/confidence не применяется.
 
 ````text
-Run started:2026-12-05 19:33:54.793900+00:00
+Run started:2026-12-05 19:46:41.096483+00:00
 
 Test results:
 	No issues identified.
@@ -118,7 +118,7 @@ Files skipped (0):
 
 ````text
 .......................................................................  [100%]
-71 passed in 7.12s
+71 passed in 7.22s
 ````
 
 ## Дополнительный анализ tests/
@@ -140,13 +140,13 @@ _Вывод пуст: замечаний нет._
 - Примечание: B101 — assert в pytest; B105 — тестовые пароли-фикстуры; B110 — best-effort завершение тестового сервера; B311 — случайные имена тестовых логинов; B404/B603/B607 — запуск локального доверенного Java-сервера без shell.
 
 ````text
-Run started:2026-12-05 19:34:03.734501+00:00
+Run started:2026-12-05 19:46:50.286297+00:00
 
 Test results:
 	No issues identified.
 
 Code scanned:
-	Total lines of code: 1340
+	Total lines of code: 1349
 	Total lines skipped (#nosec): 0
 	Total potential issues skipped due to specifically being disabled (e.g., #nosec BXXX): 0
 
