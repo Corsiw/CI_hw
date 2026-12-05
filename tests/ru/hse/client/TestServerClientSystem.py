@@ -6,27 +6,79 @@ from random import randint
 from subprocess import PIPE, Popen
 
 import pytest
+import requests
 
 from ru.hse.client.Client import Client
 
 SERVER_BASE_URL = "http://127.0.0.1:7000"
-
-
-def _wait_port(host: str, port: int, timeout_s: float = 10.0) -> None:
-    deadline = time.time() + timeout_s
-    while time.time() < deadline:
-        try:
-            with socket.create_connection((host, port), timeout=0.3):
-                return
-        except OSError:
-            time.sleep(0.1)
-    raise RuntimeError(f"Server did not start on {host}:{port} within {timeout_s}s")
+SERVER_READY_TIMEOUT_S = 30.0
+SERVER_READY_POLL_S = 0.1
 
 
 def _find_free_port() -> int:
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
         sock.bind(("127.0.0.1", 0))
         return int(sock.getsockname()[1])
+
+
+def _wait_until_ready(base_url: str, process: Popen, timeout_s: float) -> None:
+    """Wait until Javalin has registered its routes.
+
+    The JAR starts Javalin before registering handlers, so the TCP port can
+    already accept connections while every route still answers 404. `/register`
+    is registered before `/login`, therefore a non-404 answer on `/login`
+    proves that `/register` is available as well.
+    """
+    deadline = time.time() + timeout_s
+    while time.time() < deadline:
+        if process.poll() is not None:
+            raise RuntimeError(
+                f"Server process exited with code {process.returncode} "
+                f"before becoming ready\n{_read_server_output(process)}"
+            )
+        try:
+            response = requests.post(
+                f"{base_url}/login",
+                json={"login": "__readiness_probe__", "password": "__probe__"},
+                timeout=1.0,
+            )
+        except requests.RequestException:
+            time.sleep(SERVER_READY_POLL_S)
+            continue
+        if response.status_code != 404:
+            return
+        time.sleep(SERVER_READY_POLL_S)
+    raise RuntimeError(
+        f"Server at {base_url} did not register its routes within {timeout_s}s"
+    )
+
+
+def _read_server_output(process: Popen) -> str:
+    if process.stdout is None:
+        return ""
+    try:
+        return process.stdout.read() or ""
+    except (OSError, ValueError):
+        return ""
+
+
+def _stop_server(process: Popen) -> None:
+    try:
+        if process.stdin is not None:
+            process.stdin.write("stop\n")
+            process.stdin.flush()
+    except (OSError, ValueError):
+        pass
+
+    try:
+        process.wait(timeout=5)
+    except Exception:
+        process.terminate()
+        try:
+            process.wait(timeout=3)
+        except Exception:
+            process.kill()
+            process.wait(timeout=3)
 
 
 class TestServerClientSystem:
@@ -44,6 +96,7 @@ class TestServerClientSystem:
         server_dir = project_root / "server"
         jar_path = server_dir / "HomeTask04Java.jar"
         port = _find_free_port()
+        SERVER_BASE_URL = f"http://127.0.0.1:{port}"
 
         process = Popen(
             ["java", "-jar", jar_path.name, str(port)],
@@ -52,31 +105,19 @@ class TestServerClientSystem:
             stdout=PIPE,
             stderr=PIPE,
             text=True,
+            encoding="utf-8",
+            errors="replace",
         )
-
-        _wait_port("127.0.0.1", port, timeout_s=15)
-        SERVER_BASE_URL = f"http://127.0.0.1:{port}"
+        try:
+            _wait_until_ready(SERVER_BASE_URL, process, SERVER_READY_TIMEOUT_S)
+        except RuntimeError:
+            _stop_server(process)
+            raise
 
         yield "local-server"
 
-        try:
-            if process.stdin:
-                process.stdin.write("stop\n")
-                process.stdin.flush()
-        except Exception:
-            pass
-
-        try:
-            process.wait(timeout=5)
-        except Exception:
-            try:
-                process.terminate()
-                process.wait(timeout=3)
-            except Exception:
-                try:
-                    process.kill()
-                except Exception:
-                    pass
+        _stop_server(process)
+        _read_server_output(process)
 
     def setup_method(self):
         self.client = Client(SERVER_BASE_URL, None)
