@@ -59,3 +59,6 @@ reports/logs/
 
 # HSQLDB files created by the integration test server
 server/accounts.*
+
+# Temporary CI logs
+ci-*.log
